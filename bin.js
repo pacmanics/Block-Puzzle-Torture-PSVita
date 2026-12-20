@@ -2778,6 +2778,17 @@ function leaveForEdge(R) {
   R.slot = tileSlots()[R.tileIndex];
   EDGE.kiln.group.updateMatrixWorld(true);
   R.kilnOut=kilnTrack(1.49);
+  landingCameras(R);
+  const b=binTopW();
+  R.fly.position.set(b.x,b.y+1.1,b.z); scene.add(R.fly);
+  carryGlaze(R);
+  G.peekLid=true; BIN.open=Math.max(BIN.open,.9);
+  R.flyFrom=R.fly.position.clone(); R.flightAspect=null;
+  setFlightCameras(R);
+  R.fly.rotation.y=.22; setCam(R.camOut); SND.kilnSounds(()=>SND.whoosh());
+  fadeTo(0,null,.6);
+}
+function landingCameras(R) {
   // Keep the tower in the distance when the last row comes into view.
   const s = R.slot, tw = V3(-s.x, 0, TOWER.Z - s.z).normalize(), at = V3(s.x, 0, s.z);
   // At later slots the machine can lie between the tile and the usual
@@ -2794,14 +2805,6 @@ function leaveForEdge(R) {
   R.camLay = { pos: lp, target: at.clone().add(V3(0,1.35,0)), fov: 46 };
   const np = at.clone().addScaledVector(tw, -8.5).add(V3(0, 4.4, 0)); // nearer, for the heartbeat
   R.camNear = { pos: np, target: at.clone().addScaledVector(tw, 5).add(V3(0, -0.6, 0)), fov: 44 };
-  const b=binTopW();
-  R.fly.position.set(b.x,b.y+1.1,b.z); scene.add(R.fly);
-  carryGlaze(R);
-  G.peekLid=true; BIN.open=Math.max(BIN.open,.9);
-  R.flyFrom=R.fly.position.clone(); R.flightAspect=null;
-  setFlightCameras(R);
-  R.fly.rotation.y=.22; setCam(R.camOut); SND.kilnSounds(()=>SND.whoosh());
-  fadeTo(0,null,.6);
 }
 function setFlightCameras(R) {
   if (R.flightAspect===camera.aspect) return;

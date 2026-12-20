@@ -1,0 +1,47 @@
+name: Vita package checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch verified SDK and native dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -eu
+          export VITASDK="$RUNNER_TEMP/vitasdk"
+          echo "VITASDK=$VITASDK" >> "$GITHUB_ENV"
+          curl -fsSL https://github.com/vitasdk/autobuilds/releases/download/sdk-snapshot-20261123.966.1/vitasdk-x86_64-linux-gnu-2026-11-23_02-43-05.tar.bz2 -o sdk.tar.bz2
+          echo '43e82a548b12e03cffbd74699e57efd6a80bb49d20f1d14d5be21b5d250aee48  sdk.tar.bz2' | sha256sum -c -
+          mkdir -p "$VITASDK"
+          tar -xjf sdk.tar.bz2 --strip-components=1 -C "$VITASDK"
+          while read -r hash file; do
+            curl -fsSL "https://github.com/vitasdk/packages/releases/download/master/$file" -o "$file"
+            echo "$hash  $file" | sha256sum -c -
+            tar -xJf "$file" -C "$VITASDK/arm-vita-eabi"
+          done <<'PACKAGES'
+          f2688386ca15e030450223812c65beea4d1ce930a79b8a99d04f99b55ab1a455 libvita2d.tar.xz
+          e502fac413e17b75a06f8f2a88f87daec13d83a33e9206713a0612ee245b72b8 libpng.tar.xz
+          f39cea16c176f93dc744597113f093db0d48adf23dd25a14ee0d2ec47df17fa6 zlib.tar.xz
+          87511c384b36f944655e298140f24215f3da8b59821deddca0f6a9c5e3438b78 libjpeg-turbo.tar.xz
+          PACKAGES
+      - name: Prepare offline asset build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick fonts-noto-core fonts-noto-cjk ninja-build
+          python3 -m venv "$RUNNER_TEMP/py"
+          source "$RUNNER_TEMP/py/bin/activate"
+          pip install playwright==1.66.1
+          playwright install chromium
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      - name: Validate host logic, ARM build and package
+        run: |
+          ./build.sh Release
+          cat dist/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
